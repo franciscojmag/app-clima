@@ -23,13 +23,13 @@ class HourlyAdapter(
                 tvHour.text = WeatherUtils.formatHour(item.time)
                 tvHourEmoji.text = WeatherUtils.getWeatherEmoji(item.weatherCode, item.isDay)
                 tvHourTemp.text = "${item.temperature}°C"
-                val primary = if (isDay) Color.parseColor("#18343B") else Color.parseColor("#F2F5F7")
-                val secondary = if (isDay) Color.parseColor("#52666A") else Color.parseColor("#C0CDD5")
-                root.setCardBackgroundColor(
-                    if (isDay) Color.WHITE else Color.parseColor("#1B2B3C")
-                )
+                val primary = Color.parseColor(if (isDay) "#0F172A" else "#F1F5F9")
+                val secondary = Color.parseColor(if (isDay) "#64748B" else "#94A3B8")
+                root.setCardBackgroundColor(Color.parseColor(if (isDay) "#FFFFFF" else "#1E293B"))
+                root.strokeWidth = 0
                 tvHour.setTextColor(secondary)
                 tvHourTemp.setTextColor(primary)
+
             }
         }
     }

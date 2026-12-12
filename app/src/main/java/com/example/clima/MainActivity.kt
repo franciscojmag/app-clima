@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.clima.adapter.HourlyAdapter
@@ -264,54 +265,35 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyDayNightTheme(isDay: Boolean) {
         isDayTheme = isDay
-        if (isDay) {
-            binding.rootLayout.setBackgroundColor(Color.parseColor("#F2F7F5"))
-            binding.cardWeather.setCardBackgroundColor(Color.parseColor("#FFFFFF"))
-            binding.tvCityName.setTextColor(Color.parseColor("#18343B"))
-            binding.tvHourlyTitle.setTextColor(Color.parseColor("#18343B"))
-            binding.tvCurrentTemp.setTextColor(Color.parseColor("#18343B"))
-            binding.tvWeatherDesc.setTextColor(Color.parseColor("#52666A"))
-            binding.tvApparentTemp.setTextColor(Color.parseColor("#52666A"))
-            binding.tvMinMaxTemp.setTextColor(Color.parseColor("#52666A"))
-            binding.tvDayNightBadge.setTextColor(Color.parseColor("#C16A26"))
-            binding.etCitySearch.setTextColor(Color.parseColor("#18343B"))
-            binding.etCitySearch.setHintTextColor(Color.parseColor("#718589"))
-            binding.etCitySearch.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#D4E0DE"))
-            binding.tvStatusMessage.setBackgroundColor(Color.parseColor("#FCE9E5"))
-            binding.tvStatusMessage.setTextColor(Color.parseColor("#A53B30"))
-            binding.btnSearch.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#216B70"))
-            binding.btnSavePlace.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#216B70"))
-            binding.btnSavePlace.setTextColor(Color.WHITE)
-            binding.btnMyLocation.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#E5F0EE"))
-            binding.btnMyLocation.setTextColor(Color.parseColor("#216B70"))
-            binding.btnOpenDiary.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#F2F7F5"))
-            binding.btnOpenDiary.setTextColor(Color.parseColor("#216B70"))
-            binding.tvDayNightBadge.text = "☀️ Día"
-        } else {
-            binding.rootLayout.setBackgroundColor(Color.parseColor("#101C2A"))
-            binding.cardWeather.setCardBackgroundColor(Color.parseColor("#1B2B3C"))
-            binding.tvCityName.setTextColor(Color.parseColor("#F2F5F7"))
-            binding.tvHourlyTitle.setTextColor(Color.parseColor("#F2F5F7"))
-            binding.tvCurrentTemp.setTextColor(Color.parseColor("#F2F5F7"))
-            binding.tvWeatherDesc.setTextColor(Color.parseColor("#C0CDD5"))
-            binding.tvApparentTemp.setTextColor(Color.parseColor("#C0CDD5"))
-            binding.tvMinMaxTemp.setTextColor(Color.parseColor("#C0CDD5"))
-            binding.tvDayNightBadge.setTextColor(Color.parseColor("#F1C27B"))
-            binding.etCitySearch.setTextColor(Color.parseColor("#F2F5F7"))
-            binding.etCitySearch.setHintTextColor(Color.parseColor("#9EAFBA"))
-            binding.etCitySearch.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#415365"))
-            binding.tvStatusMessage.setBackgroundColor(Color.parseColor("#472A32"))
-            binding.tvStatusMessage.setTextColor(Color.parseColor("#FFC2BC"))
-            binding.btnSearch.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#D69A52"))
-            binding.btnSavePlace.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#D69A52"))
-            binding.btnSavePlace.setTextColor(Color.parseColor("#172431"))
-            binding.btnMyLocation.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#263B4C"))
-            binding.btnMyLocation.setTextColor(Color.parseColor("#C5DDE5"))
-            binding.btnOpenDiary.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#101C2A"))
-            binding.btnOpenDiary.setTextColor(Color.parseColor("#C5DDE5"))
-            binding.tvDayNightBadge.text = "🌙 Noche"
+        fun c(day: String, night: String) = Color.parseColor(if (isDay) day else night)
+
+        val text = c("#0F172A", "#F1F5F9")
+        val soft = c("#64748B", "#94A3B8")
+        val accent = ColorStateList.valueOf(c("#2563EB", "#60A5FA"))
+        val surface = c("#FFFFFF", "#1E293B")
+
+        binding.apply {
+            rootLayout.setBackgroundColor(c("#F3F7FC", "#0F172A"))
+            cardSearch.setCardBackgroundColor(surface)
+            cardWeather.setCardBackgroundColor(c("#2563EB", "#1E293B"))
+            tvCityName.setTextColor(text)
+            tvHourlyTitle.setTextColor(text)
+            etCitySearch.setTextColor(text)
+            etCitySearch.setHintTextColor(soft)
+            btnSearch.iconTint = accent
+            btnMyLocation.setTextColor(accent)
+            btnOpenDiary.setTextColor(accent)
+            btnSavePlace.backgroundTintList = accent
+            btnSavePlace.setTextColor(c("#FFFFFF", "#0F172A"))
+            tvStatusMessage.setBackgroundColor(c("#FEE2E2", "#450A0A"))
+            tvStatusMessage.setTextColor(c("#B91C1C", "#FECACA"))
+            tvDayNightBadge.text = if (isDay) "☀️ Día" else "🌙 Noche"
         }
         hourlyAdapter.setDayMode(isDay)
+        WindowCompat.getInsetsController(window, binding.root).apply {
+            isAppearanceLightStatusBars = isDay
+            isAppearanceLightNavigationBars = isDay
+        }
     }
 
     private fun setupDayChips(days: List<String>) {
@@ -326,10 +308,17 @@ class MainActivity : AppCompatActivity() {
                 text = if (index == 0) "Hoy" else formatDay(dayDate)
                 isCheckable = true
                 isChecked = (index == 0)
-                chipBackgroundColor = ColorStateList.valueOf(
-                    if (isDayTheme) Color.parseColor("#DCEFF3") else Color.parseColor("#263B52")
-                )
-                setTextColor(if (isDayTheme) Color.parseColor("#17424A") else Color.parseColor("#E2EAF2"))
+                val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+                chipBackgroundColor = ColorStateList(states, intArrayOf(
+                    Color.parseColor(if (isDayTheme) "#2563EB" else "#60A5FA"),
+                    Color.parseColor(if (isDayTheme) "#FFFFFF" else "#1E293B")
+                ))
+                setTextColor(ColorStateList(states, intArrayOf(
+                    Color.parseColor(if (isDayTheme) "#FFFFFF" else "#0F172A"),
+                    Color.parseColor(if (isDayTheme) "#0F172A" else "#F1F5F9")
+                )))
+                chipStrokeWidth = 0f
+                isCheckedIconVisible = false
                 setOnClickListener {
                     filterHoursByDay(dayDate)
                 }
