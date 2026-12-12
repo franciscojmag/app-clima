@@ -21,7 +21,7 @@ class HourlyAdapter(
         fun bind(item: HourlyItem) {
             binding.apply {
                 tvHour.text = WeatherUtils.formatHour(item.time)
-                tvHourEmoji.text = WeatherUtils.getWeatherEmoji(item.weatherCode)
+                tvHourEmoji.text = WeatherUtils.getWeatherEmoji(item.weatherCode, item.isDay)
                 tvHourTemp.text = "${item.temperature}°C"
                 val primary = if (isDay) Color.parseColor("#18343B") else Color.parseColor("#F2F5F7")
                 val secondary = if (isDay) Color.parseColor("#52666A") else Color.parseColor("#C0CDD5")
@@ -58,4 +58,5 @@ class HourlyAdapter(
         isDay = day
         notifyDataSetChanged()
     }
+
 }

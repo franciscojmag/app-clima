@@ -2,7 +2,9 @@ package com.example.clima.util
 
 object WeatherUtils {
 
-    fun getWeatherDescription(code: Int?): String {
+    fun getWeatherDescription(code: Int?, isDay: Boolean): String {
+        if (!isDay && code == 0) return "🌙 Despejado"
+        if (!isDay && code in 1..3) return "☁️ Parcialmente nublado"
         return when (code) {
             0 -> "☀️ Despejado"
             1, 2, 3 -> "⛅ Parcialmente nublado"
@@ -17,7 +19,9 @@ object WeatherUtils {
         }
     }
 
-    fun getWeatherEmoji(code: Int?): String {
+    fun getWeatherEmoji(code: Int?, isDay: Boolean): String {
+        if (!isDay && code == 0) return "🌙"
+        if (!isDay && code in 1..3) return "☁️"
         return when (code) {
             0 -> "☀️"
             1, 2, 3 -> "⛅"

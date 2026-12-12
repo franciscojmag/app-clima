@@ -22,7 +22,9 @@ data class HourlyWeather(
     @SerializedName("temperature_2m")
     val temperatures: List<Double>? = null,
     @SerializedName("weather_code")
-    val weatherCodes: List<Int>? = null
+    val weatherCodes: List<Int>? = null,
+    @SerializedName("is_day")
+    val isDay: List<Int>? = null
 )
 data class DailyWeather(
     val time: List<String>? = null,

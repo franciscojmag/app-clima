@@ -1,5 +1,8 @@
 package com.example.clima
-
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import android.Manifest
 import android.content.res.ColorStateList
 import android.content.pm.PackageManager
@@ -56,6 +59,14 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
 
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
 
@@ -167,7 +178,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun searchCityByName() {
+        if (!binding.btnSearch.isEnabled) return
         val query = binding.etCitySearch.text.toString().trim()
+
         if (query.isEmpty()) {
             Toast.makeText(this, "Escribe el nombre de una ciudad", Toast.LENGTH_SHORT).show()
             return
@@ -241,7 +254,7 @@ class MainActivity : AppCompatActivity() {
             tvCurrentTemp.text = tempText
             tvApparentTemp.text = apparentText
             tvMinMaxTemp.text = "Mín: $minText  |  Máx: $maxText"
-            tvWeatherDesc.text = WeatherUtils.getWeatherDescription(current?.weatherCode)
+            tvWeatherDesc.text = WeatherUtils.getWeatherDescription(current?.weatherCode, current?.isDay != 0)
         }
 
         val isDay = (current?.isDay ?: 1) == 1
@@ -310,7 +323,7 @@ class MainActivity : AppCompatActivity() {
 
         days.forEachIndexed { index, dayDate ->
             val chip = Chip(this).apply {
-                text = dayDate
+                text = if (index == 0) "Hoy" else formatDay(dayDate)
                 isCheckable = true
                 isChecked = (index == 0)
                 chipBackgroundColor = ColorStateList.valueOf(
@@ -327,6 +340,10 @@ class MainActivity : AppCompatActivity() {
         filterHoursByDay(days.first())
     }
 
+    // "2026-12-13" -> "dom 13"
+    private fun formatDay(date: String): String =
+        LocalDate.parse(date).format(DateTimeFormatter.ofPattern("EEE d", Locale.forLanguageTag("es-MX")))
+
     private fun filterHoursByDay(selectedDate: String) {
         val hourly = lastWeatherResponse?.hourly ?: return
         val times = hourly.time.orEmpty()
@@ -336,13 +353,10 @@ class MainActivity : AppCompatActivity() {
         val filtered = mutableListOf<HourlyItem>()
         for (i in times.indices) {
             if (times[i].startsWith(selectedDate)) {
-                filtered.add(
-                    HourlyItem(
-                        time = times[i],
-                        temperature = temps.getOrNull(i) ?: 0.0,
-                        weatherCode = codes.getOrNull(i) ?: 0
-                    )
-                )
+                val temp = temps.getOrNull(i) ?: continue
+                val code = codes.getOrNull(i) ?: -1
+                val isDay = hourly.isDay?.getOrNull(i) != 0
+                filtered.add(HourlyItem(times[i], temp, code, isDay))
             }
         }
         hourlyAdapter.updateItems(filtered)
@@ -350,6 +364,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun setLoading(isLoading: Boolean) {
         binding.progressBar.visibility = if (isLoading) View.VISIBLE else View.GONE
+        binding.btnSearch.isEnabled = !isLoading
+        binding.btnMyLocation.isEnabled = !isLoading
     }
 
     private fun showStatusMessage(message: String) {
