@@ -30,6 +30,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    buildFeatures {
+        viewBinding = true
+    }
 }
 
 dependencies {
@@ -41,4 +44,16 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    // Red (Open-Meteo API)
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    // Corrutinas y lifecycleScope (peticiones asíncronas sin trabar la UI)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+
+    // Ubicación del dispositivo (GPS / Red)
+    implementation(libs.play.services.location)
+
+    // Lista para el desglose horario por día
+    implementation(libs.androidx.recyclerview)
 }
