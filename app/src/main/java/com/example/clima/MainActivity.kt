@@ -29,6 +29,11 @@ import com.google.android.gms.location.Priority
 import com.google.android.material.chip.Chip
 import kotlinx.coroutines.launch
 import java.util.Locale
+import android.location.Address
+import android.location.Geocoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 class MainActivity : AppCompatActivity() {
 
@@ -160,13 +165,20 @@ class MainActivity : AppCompatActivity() {
         fusedLocationClient.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
             .addOnSuccessListener { location ->
                 location?.let { loc ->
-                    val coordsLabel = String.format(Locale.getDefault(), "%.2f, %.2f", loc.latitude, loc.longitude)
-                    loadWeather(
-                        cityName = "Mi ubicación ($coordsLabel)",
-                        country = "",
-                        latitude = loc.latitude,
-                        longitude = loc.longitude
-                    )
+                    lifecycleScope.launch {
+                        val address = getAddress(loc.latitude, loc.longitude)
+                        val place = address?.locality
+                            ?: address?.subAdminArea
+                            ?: address?.adminArea
+                            ?: "Mi ubicación"
+
+                        loadWeather(
+                            cityName = place,
+                            country = address?.countryName ?: "",
+                            latitude = loc.latitude,
+                            longitude = loc.longitude
+                        )
+                    }
                 } ?: run {
                     setLoading(false)
                     showStatusMessage("No se pudo obtener la señal GPS. Intenta buscar una ciudad manualmente.")
@@ -177,6 +189,17 @@ class MainActivity : AppCompatActivity() {
                 showStatusMessage("Error al obtener ubicación. Usa la búsqueda manual.")
             }
     }
+    @Suppress("DEPRECATION")
+    private suspend fun getAddress(lat: Double, lon: Double): Address? =
+        withContext(Dispatchers.IO) {
+            try {
+                Geocoder(this@MainActivity, Locale.forLanguageTag("es-MX"))
+                    .getFromLocation(lat, lon, 1)
+                    ?.firstOrNull()
+            } catch (e: IOException) {
+                null
+            }
+        }
 
     private fun searchCityByName() {
         if (!binding.btnSearch.isEnabled) return
