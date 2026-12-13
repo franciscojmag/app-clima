@@ -7,7 +7,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.clima.databinding.ItemHourlyBinding
 import com.example.clima.model.HourlyItem
 import com.example.clima.util.WeatherUtils
-
+import kotlin.math.roundToInt
 class HourlyAdapter(
     private var items: List<HourlyItem> = emptyList()
 ) : RecyclerView.Adapter<HourlyAdapter.HourlyViewHolder>() {
@@ -22,7 +22,7 @@ class HourlyAdapter(
             binding.apply {
                 tvHour.text = WeatherUtils.formatHour(item.time)
                 tvHourEmoji.text = WeatherUtils.getWeatherEmoji(item.weatherCode, item.isDay)
-                tvHourTemp.text = "${item.temperature}°C"
+                tvHourTemp.text = "${item.temperature.roundToInt()}°C"
                 val primary = Color.parseColor(if (isDay) "#0F172A" else "#F1F5F9")
                 val secondary = Color.parseColor(if (isDay) "#64748B" else "#94A3B8")
                 root.setCardBackgroundColor(Color.parseColor(if (isDay) "#FFFFFF" else "#1E293B"))

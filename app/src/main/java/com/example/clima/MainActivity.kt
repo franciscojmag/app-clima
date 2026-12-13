@@ -38,8 +38,9 @@ import com.google.android.material.chip.Chip
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import android.annotation.SuppressLint
 import java.util.Locale
-
+import kotlin.math.roundToInt
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
@@ -217,6 +218,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadLastKnownLocation() {
+        @SuppressLint("MissingPermission")
         fusedLocationClient.lastLocation
             .addOnSuccessListener { location ->
                 if (location != null) showLocationWeather(location.latitude, location.longitude)
@@ -330,11 +332,11 @@ class MainActivity : AppCompatActivity() {
         val daily = response.daily
 
         val title = if (country.isNotBlank()) "$cityName, $country" else cityName
-        val tempText = current?.temperature?.let { "$it°C" } ?: "--°C"
-        val apparentText = current?.apparentTemperature?.let { "Sensación térmica: $it°C" }
+        val tempText = current?.temperature?.let { "${it.roundToInt()}°C" } ?: "--°C"
+        val apparentText = current?.apparentTemperature?.let { "Sensación térmica: ${it.roundToInt()}°C" }
             ?: "Sensación térmica: --°C"
-        val minText = daily?.minTemperatures?.firstOrNull()?.let { "$it°C" } ?: "--"
-        val maxText = daily?.maxTemperatures?.firstOrNull()?.let { "$it°C" } ?: "--"
+        val minText = daily?.minTemperatures?.firstOrNull()?.let { "${it.roundToInt()}°C" } ?: "--"
+        val maxText = daily?.maxTemperatures?.firstOrNull()?.let { "${it.roundToInt()}°C" } ?: "--"
 
         binding.apply {
             tvCityName.text = title
