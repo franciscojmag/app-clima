@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1079320498047",
+    "project_id": "clima-app-8b74a",
+    "storage_bucket": "clima-app-8b74a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1079320498047:android:5f42488885b256c10a144a",
+        "android_client_info": {
+          "package_name": "com.example.clima"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCkEfgGx_wGpiHyUEp4hTtftauQcRnEeY8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

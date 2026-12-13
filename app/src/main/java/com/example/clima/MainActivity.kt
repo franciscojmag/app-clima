@@ -4,41 +4,47 @@ import androidx.core.view.WindowInsetsCompat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import android.Manifest
+import android.location.Geocoder
 import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
+import android.text.InputType
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.clima.adapter.HourlyAdapter
 import com.example.clima.databinding.ActivityMainBinding
+import com.example.clima.data.VisitRepository
 import com.example.clima.model.HourlyItem
+import com.example.clima.model.Visit
 import com.example.clima.model.WeatherResponse
 import com.example.clima.network.RetrofitClient
 import com.example.clima.util.WeatherUtils
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.android.material.chip.Chip
 import kotlinx.coroutines.launch
-import java.util.Locale
-import android.location.Address
-import android.location.Geocoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.IOException
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var fusedLocationClient: FusedLocationProviderClient
+    private val visitRepository = VisitRepository()
     private val hourlyAdapter = HourlyAdapter()
 
     private var lastWeatherResponse: WeatherResponse? = null
@@ -47,6 +53,7 @@ class MainActivity : AppCompatActivity() {
     private var currentLat: Double? = null
     private var currentLon: Double? = null
     private var isDayTheme = true
+    private var namePromptShown = false
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -59,10 +66,16 @@ class MainActivity : AppCompatActivity() {
         } else {
             showStatusMessage("Permiso de ubicación denegado. Puedes buscar una ciudad manualmente.")
         }
+        promptForNameIfNeeded()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (FirebaseAuth.getInstance().currentUser == null) {
+            startActivity(android.content.Intent(this, AuthActivity::class.java))
+            finish()
+            return
+        }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -114,18 +127,48 @@ class MainActivity : AppCompatActivity() {
             val city = currentCityName
             val lat = currentLat
             val lon = currentLon
-            if (city == null || lat == null || lon == null) {
+            val user = FirebaseAuth.getInstance().currentUser
+            if (city == null || lat == null || lon == null || user == null) {
                 Toast.makeText(this, "Primero consulta el clima de un lugar", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            // Aquí conectaremos el Intent hacia la Activity del Diario de tu compañero
-            Toast.makeText(this, "Listo para guardar: $city ($lat, $lon)", Toast.LENGTH_SHORT).show()
+            binding.btnSavePlace.isEnabled = false
+            val visit = Visit(
+                uid = user.uid,
+                placeName = city,
+                country = currentCountry.orEmpty(),
+                latitude = lat,
+                longitude = lon,
+                status = Visit.STATUS_TO_VISIT,
+                label = LocalDate.now().toString(),
+                note = "",
+                temperature = lastWeatherResponse?.current?.temperature,
+                createdAt = System.currentTimeMillis()
+            )
+            visitRepository.save(visit) { error ->
+                binding.btnSavePlace.isEnabled = true
+                Toast.makeText(this,
+                    if (error == null) "Lugar guardado en tu diario" else "No se pudo guardar: ${error.localizedMessage ?: "revisa tu conexión"}",
+                    Toast.LENGTH_LONG).show()
+            }
         }
 
         binding.btnOpenDiary.setOnClickListener {
-            // Aquí conectaremos el Intent hacia DiaryActivity de tu compañero
-            Toast.makeText(this, "Aquí se abrirá el Diario de visitas", Toast.LENGTH_SHORT).show()
+            startActivity(android.content.Intent(this, DiaryActivity::class.java).apply {
+                putExtra(DiaryActivity.EXTRA_PLACE_NAME, currentCityName)
+                putExtra(DiaryActivity.EXTRA_LATITUDE, currentLat ?: 0.0)
+                putExtra(DiaryActivity.EXTRA_LONGITUDE, currentLon ?: 0.0)
+            })
         }
+
+        binding.btnSignOut.setOnClickListener {
+            FirebaseAuth.getInstance().signOut()
+            startActivity(android.content.Intent(this, AuthActivity::class.java).apply {
+                flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+            })
+            finish()
+        }
+        renderAccountHeader()
     }
 
     private fun requestLocationAndLoadWeather() {
@@ -139,6 +182,7 @@ class MainActivity : AppCompatActivity() {
 
         if (hasFine || hasCoarse) {
             fetchCurrentLocation()
+            promptForNameIfNeeded()
         } else {
             locationPermissionLauncher.launch(
                 arrayOf(
@@ -159,27 +203,24 @@ class MainActivity : AppCompatActivity() {
 
         if (!hasFine && !hasCoarse) return
 
-        setLoading(true)
+        setLoading(true, "Buscando tu ubicación…")
         hideStatusMessage()
 
-        fusedLocationClient.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
+        fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
             .addOnSuccessListener { location ->
-                location?.let { loc ->
-                    lifecycleScope.launch {
-                        val address = getAddress(loc.latitude, loc.longitude)
-                        val place = address?.locality
-                            ?: address?.subAdminArea
-                            ?: address?.adminArea
-                            ?: "Mi ubicación"
+                if (location != null) showLocationWeather(location.latitude, location.longitude)
+                else loadLastKnownLocation()
+            }
+            .addOnFailureListener {
+                loadLastKnownLocation()
+            }
+    }
 
-                        loadWeather(
-                            cityName = place,
-                            country = address?.countryName ?: "",
-                            latitude = loc.latitude,
-                            longitude = loc.longitude
-                        )
-                    }
-                } ?: run {
+    private fun loadLastKnownLocation() {
+        fusedLocationClient.lastLocation
+            .addOnSuccessListener { location ->
+                if (location != null) showLocationWeather(location.latitude, location.longitude)
+                else {
                     setLoading(false)
                     showStatusMessage("No se pudo obtener la señal GPS. Intenta buscar una ciudad manualmente.")
                 }
@@ -189,17 +230,39 @@ class MainActivity : AppCompatActivity() {
                 showStatusMessage("Error al obtener ubicación. Usa la búsqueda manual.")
             }
     }
-    @Suppress("DEPRECATION")
-    private suspend fun getAddress(lat: Double, lon: Double): Address? =
-        withContext(Dispatchers.IO) {
-            try {
-                Geocoder(this@MainActivity, Locale.forLanguageTag("es-MX"))
-                    .getFromLocation(lat, lon, 1)
-                    ?.firstOrNull()
-            } catch (e: IOException) {
-                null
+
+    private fun showLocationWeather(latitude: Double, longitude: Double) {
+        lifecycleScope.launch {
+            val place = withContext(Dispatchers.IO) {
+                try {
+                    @Suppress("DEPRECATION")
+                    val address = Geocoder(this@MainActivity, Locale.forLanguageTag("es-MX"))
+                        .getFromLocation(latitude, longitude, 1)
+                        ?.firstOrNull()
+                    val city = listOf(
+                        address?.locality,
+                        address?.subAdminArea,
+                        address?.subLocality,
+                        address?.adminArea
+                    ).firstOrNull { !it.isNullOrBlank() }
+                    city to address?.countryName
+                } catch (_: Exception) {
+                    null to null
+                }
             }
+
+            val cityName = place.first?.takeIf { it.isNotBlank() } ?: run {
+                val coordsLabel = String.format(Locale.getDefault(), "%.2f, %.2f", latitude, longitude)
+                "Mi ubicación ($coordsLabel)"
+            }
+            loadWeather(
+                cityName = cityName,
+                country = place.second.orEmpty(),
+                latitude = latitude,
+                longitude = longitude
+            )
         }
+    }
 
     private fun searchCityByName() {
         if (!binding.btnSearch.isEnabled) return
@@ -210,7 +273,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        setLoading(true)
+        setLoading(true, "Buscando la ciudad…")
         hideStatusMessage()
 
         lifecycleScope.launch {
@@ -241,7 +304,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadWeather(cityName: String, country: String, latitude: Double, longitude: Double) {
-        setLoading(true)
+        setLoading(true, "Consultando el pronóstico…")
         hideStatusMessage()
 
         lifecycleScope.launch {
@@ -297,15 +360,20 @@ class MainActivity : AppCompatActivity() {
 
         binding.apply {
             rootLayout.setBackgroundColor(c("#F3F7FC", "#0F172A"))
+            cardAccount.setCardBackgroundColor(surface)
             cardSearch.setCardBackgroundColor(surface)
             cardWeather.setCardBackgroundColor(c("#2563EB", "#1E293B"))
             tvCityName.setTextColor(text)
+            tvGreeting.setTextColor(text)
+            tvAccountEmail.setTextColor(soft)
             tvHourlyTitle.setTextColor(text)
             etCitySearch.setTextColor(text)
             etCitySearch.setHintTextColor(soft)
             btnSearch.iconTint = accent
             btnMyLocation.setTextColor(accent)
             btnOpenDiary.setTextColor(accent)
+            btnSignOut.setTextColor(accent)
+            btnSignOut.strokeColor = accent
             btnSavePlace.backgroundTintList = accent
             btnSavePlace.setTextColor(c("#FFFFFF", "#0F172A"))
             tvStatusMessage.setBackgroundColor(c("#FEE2E2", "#450A0A"))
@@ -374,7 +442,8 @@ class MainActivity : AppCompatActivity() {
         hourlyAdapter.updateItems(filtered)
     }
 
-    private fun setLoading(isLoading: Boolean) {
+    private fun setLoading(isLoading: Boolean, message: String = "Cargando…") {
+        binding.tvWeatherLoading.text = message
         binding.progressBar.visibility = if (isLoading) View.VISIBLE else View.GONE
         binding.btnSearch.isEnabled = !isLoading
         binding.btnMyLocation.isEnabled = !isLoading
@@ -389,5 +458,56 @@ class MainActivity : AppCompatActivity() {
 
     private fun hideStatusMessage() {
         binding.tvStatusMessage.visibility = View.GONE
+    }
+
+    private fun renderAccountHeader() {
+        val user = FirebaseAuth.getInstance().currentUser
+        val name = user?.displayName?.trim()?.takeIf { it.isNotEmpty() }
+        binding.tvGreeting.text = name?.let { "Hola, $it" } ?: "¡Hola!"
+        binding.tvAccountEmail.text = when {
+            user?.isAnonymous == true -> "Cuenta de invitado · sesión activa"
+            user?.email != null -> user.email
+            else -> "Cuenta conectada"
+        }
+    }
+
+    private fun promptForNameIfNeeded() {
+        val user = FirebaseAuth.getInstance().currentUser ?: return
+        if (user.isAnonymous) return
+        if (!user.displayName.isNullOrBlank() || namePromptShown) return
+        namePromptShown = true
+
+        val nameInput = EditText(this).apply {
+            hint = "Tu nombre"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            setSingleLine(true)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Personaliza tu saludo")
+            .setMessage("¿Cómo te gustaría que te llamemos en la app?")
+            .setView(nameInput)
+            .setNegativeButton("Ahora no", null)
+            .setPositiveButton("Guardar", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = nameInput.text?.toString()?.trim().orEmpty()
+                if (name.isBlank()) {
+                    nameInput.error = "Escribe tu nombre"
+                    return@setOnClickListener
+                }
+                val profile = UserProfileChangeRequest.Builder().setDisplayName(name).build()
+                user.updateProfile(profile).addOnCompleteListener(this) { result ->
+                    if (result.isSuccessful) {
+                        renderAccountHeader()
+                        dialog.dismiss()
+                    } else {
+                        Toast.makeText(this, "No se pudo guardar el nombre. Inténtalo de nuevo.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        dialog.show()
     }
 }
