@@ -343,7 +343,10 @@ class MainActivity : AppCompatActivity() {
             tvCurrentTemp.text = tempText
             tvApparentTemp.text = apparentText
             tvMinMaxTemp.text = "Mín: $minText  |  Máx: $maxText"
-            tvWeatherDesc.text = WeatherUtils.getWeatherDescription(current?.weatherCode, current?.isDay != 0)
+            val isDayNow = current?.isDay != 0
+            tvWeatherIcon.text = WeatherUtils.getWeatherEmoji(current?.weatherCode, isDayNow)
+            tvWeatherDesc.text = WeatherUtils.getWeatherDescription(current?.weatherCode, isDayNow)
+                .substringAfter(" ")
         }
 
         val isDay = (current?.isDay ?: 1) == 1
@@ -431,9 +434,10 @@ class MainActivity : AppCompatActivity() {
         val times = hourly.time.orEmpty()
         val temps = hourly.temperatures.orEmpty()
         val codes = hourly.weatherCodes.orEmpty()
-
+        val nowHour = lastWeatherResponse?.current?.time?.take(13).orEmpty()
         val filtered = mutableListOf<HourlyItem>()
         for (i in times.indices) {
+            if (times[i].take(13) < nowHour) continue
             if (times[i].startsWith(selectedDate)) {
                 val temp = temps.getOrNull(i) ?: continue
                 val code = codes.getOrNull(i) ?: -1

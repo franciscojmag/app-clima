@@ -8,6 +8,7 @@ data class WeatherResponse(
     val daily: DailyWeather? = null
 )
 data class CurrentWeather(
+    val time: String? = null,
     @SerializedName("temperature_2m")
     val temperature: Double? = null,
     @SerializedName("apparent_temperature")
