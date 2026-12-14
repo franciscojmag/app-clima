@@ -3,6 +3,8 @@ package com.example.clima.data
 import com.example.clima.model.Visit
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import java.text.Normalizer
+import java.util.Locale
 
 class VisitRepository {
     private val db = FirebaseFirestore.getInstance()
@@ -12,6 +14,21 @@ class VisitRepository {
             .add(visit.copy(id = ""))
             .addOnSuccessListener { onResult(null) }
             .addOnFailureListener { onResult(it) }
+    }
+
+    fun hasDuplicatePlace(uid: String, placeName: String, country: String, onResult: (Boolean, Exception?) -> Unit) {
+        db.collection("users").document(uid).collection("visits")
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val targetName = normalizePlace(placeName)
+                val targetCountry = normalizePlace(country)
+                val duplicate = snapshot.documents.any { document ->
+                    normalizePlace(document.getString("placeName").orEmpty()) == targetName &&
+                        normalizePlace(document.getString("country").orEmpty()) == targetCountry
+                }
+                onResult(duplicate, null)
+            }
+            .addOnFailureListener { onResult(false, it) }
     }
 
     fun observe(uid: String, onVisits: (List<Visit>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration {
@@ -34,4 +51,10 @@ class VisitRepository {
             .addOnSuccessListener { onResult(null) }
             .addOnFailureListener { onResult(it) }
     }
+
+    private fun normalizePlace(value: String): String = Normalizer
+        .normalize(value.trim(), Normalizer.Form.NFD)
+        .replace("\\p{Mn}+".toRegex(), "")
+        .replace("\\s+".toRegex(), " ")
+        .lowercase(Locale.ROOT)
 }

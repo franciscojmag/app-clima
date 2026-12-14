@@ -8,16 +8,25 @@ import android.location.Geocoder
 import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -29,12 +38,15 @@ import com.example.clima.model.Visit
 import com.example.clima.model.WeatherResponse
 import com.example.clima.network.RetrofitClient
 import com.example.clima.util.WeatherUtils
+import com.example.clima.util.ThemePreferences
+import com.example.clima.util.ClimaDialogStyler
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.android.material.chip.Chip
+import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -71,6 +83,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemePreferences.apply(this)
         super.onCreate(savedInstanceState)
         if (FirebaseAuth.getInstance().currentUser == null) {
             startActivity(android.content.Intent(this, AuthActivity::class.java))
@@ -92,6 +105,7 @@ class MainActivity : AppCompatActivity() {
 
         setupRecyclerView()
         setupListeners()
+        applyDayNightTheme(isDay = true)
         requestLocationAndLoadWeather()
     }
 
@@ -146,11 +160,17 @@ class MainActivity : AppCompatActivity() {
                 temperature = lastWeatherResponse?.current?.temperature,
                 createdAt = System.currentTimeMillis()
             )
-            visitRepository.save(visit) { error ->
+            visitRepository.hasDuplicatePlace(user.uid, visit.placeName, visit.country) { duplicate, error ->
                 binding.btnSavePlace.isEnabled = true
-                Toast.makeText(this,
-                    if (error == null) "Lugar guardado en tu diario" else "No se pudo guardar: ${error.localizedMessage ?: "revisa tu conexión"}",
-                    Toast.LENGTH_LONG).show()
+                when {
+                    error != null -> Toast.makeText(
+                        this,
+                        "No se pudo revisar tu diario: ${error.localizedMessage ?: "revisa tu conexión"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    duplicate -> confirmSaveDuplicate(visit)
+                    else -> saveVisit(visit)
+                }
             }
         }
 
@@ -162,14 +182,185 @@ class MainActivity : AppCompatActivity() {
             })
         }
 
-        binding.btnSignOut.setOnClickListener {
+        binding.btnAccountMenu.setOnClickListener { showAccountMenu() }
+        renderAccountHeader()
+    }
+
+    private fun showAccountMenu() {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ContextCompat.getDrawable(this@MainActivity, com.example.clima.R.drawable.bg_account_menu)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+        }
+        val popup = PopupWindow(content, dp(204), LinearLayout.LayoutParams.WRAP_CONTENT, true).apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            elevation = dp(12).toFloat()
+            isOutsideTouchable = true
+        }
+
+        content.addView(createAccountMenuRow("Perfil", com.example.clima.R.drawable.ic_person_24) {
+            popup.dismiss()
+            showProfileDialog()
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+
+        val divider = View(this).apply {
+            setBackgroundColor(ContextCompat.getColor(this@MainActivity, com.example.clima.R.color.card_outline))
+        }
+        content.addView(divider, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+            marginStart = dp(12)
+            marginEnd = dp(12)
+        })
+
+        content.addView(createAccountMenuRow("Cerrar sesión", com.example.clima.R.drawable.ic_logout_24) {
+            popup.dismiss()
             FirebaseAuth.getInstance().signOut()
             startActivity(android.content.Intent(this, AuthActivity::class.java).apply {
                 flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
             })
             finish()
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+
+        popup.showAsDropDown(binding.btnAccountMenu, 0, dp(8), Gravity.END)
+    }
+
+    private fun createAccountMenuRow(label: String, iconRes: Int, onClick: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        textSize = 14f
+        setTextColor(ContextCompat.getColor(this@MainActivity, com.example.clima.R.color.text_primary))
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(14), 0, dp(12), 0)
+        compoundDrawablePadding = dp(12)
+        val icon = ContextCompat.getDrawable(this@MainActivity, iconRes)?.mutate()
+        icon?.let { DrawableCompat.setTint(it, ContextCompat.getColor(this@MainActivity, com.example.clima.R.color.clima_accent)) }
+        setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
+        val selectableBackground = TypedValue()
+        if (theme.resolveAttribute(android.R.attr.selectableItemBackground, selectableBackground, true)) {
+            setBackgroundResource(selectableBackground.resourceId)
         }
-        renderAccountHeader()
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { onClick() }
+    }
+
+    private fun showProfileDialog() {
+        val user = FirebaseAuth.getInstance().currentUser ?: return
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), 0)
+        }
+
+        val accountLabel = TextView(this).apply {
+            text = if (user.isAnonymous) "Tipo de cuenta" else "Correo electrónico"
+            setTextColor(ContextCompat.getColor(this@MainActivity, com.example.clima.R.color.text_secondary))
+            textSize = 12f
+        }
+        val accountValue = TextView(this).apply {
+            text = if (user.isAnonymous) "Cuenta de invitado" else user.email.orEmpty()
+            setTextColor(ContextCompat.getColor(this@MainActivity, com.example.clima.R.color.text_primary))
+            textSize = 16f
+            setPadding(0, dp(4), 0, dp(16))
+        }
+        val appearanceLabel = TextView(this).apply {
+            text = "Apariencia"
+            setTextColor(ContextCompat.getColor(this@MainActivity, com.example.clima.R.color.text_secondary))
+            textSize = 12f
+        }
+        val themeGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+        }
+        val themeOptions = listOf(
+            ThemePreferences.AUTO to "Automático",
+            ThemePreferences.LIGHT to "Claro",
+            ThemePreferences.DARK to "Oscuro"
+        ).associate { (mode, label) ->
+            val radio = RadioButton(this).apply {
+                id = View.generateViewId()
+                text = label
+                setTextColor(ContextCompat.getColor(this@MainActivity, com.example.clima.R.color.text_primary))
+                buttonTintList = ContextCompat.getColorStateList(this@MainActivity, com.example.clima.R.color.clima_control_tint)
+            }
+            themeGroup.addView(radio)
+            mode to radio.id
+        }
+        val currentMode = ThemePreferences.getMode(this)
+        themeGroup.check(themeOptions[currentMode] ?: themeOptions.getValue(ThemePreferences.AUTO))
+
+        val resetPasswordButton = MaterialButton(this).apply {
+            text = "Cambiar contraseña"
+            setTextColor(ContextCompat.getColor(this@MainActivity, com.example.clima.R.color.white))
+            backgroundTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(this@MainActivity, com.example.clima.R.color.clima_button_primary)
+            )
+            cornerRadius = dp(16)
+            visibility = if (!user.isAnonymous && !user.email.isNullOrBlank()) View.VISIBLE else View.GONE
+            setOnClickListener {
+                val email = user.email
+                if (email.isNullOrBlank()) return@setOnClickListener
+                isEnabled = false
+                text = "Enviando correo…"
+                FirebaseAuth.getInstance().sendPasswordResetEmail(email).addOnCompleteListener { result ->
+                    isEnabled = true
+                    text = "Cambiar contraseña"
+                    Toast.makeText(
+                        this@MainActivity,
+                        if (result.isSuccessful) "Enviamos un enlace para cambiar tu contraseña a $email"
+                        else "No se pudo enviar el correo de recuperación.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+        content.addView(accountLabel)
+        content.addView(accountValue)
+        content.addView(appearanceLabel)
+        content.addView(themeGroup)
+        content.addView(resetPasswordButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(12) })
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Perfil")
+            .setView(content)
+            .setPositiveButton("Listo", null)
+            .create()
+        themeGroup.setOnCheckedChangeListener { _, checkedId ->
+            val selectedMode = themeOptions.entries.firstOrNull { it.value == checkedId }?.key ?: return@setOnCheckedChangeListener
+            if (selectedMode != currentMode) {
+                ThemePreferences.setMode(this, selectedMode)
+                ThemePreferences.apply(this)
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+        ClimaDialogStyler.apply(dialog, this)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun confirmSaveDuplicate(visit: Visit) {
+        val place = listOf(visit.placeName, visit.country)
+            .filter { it.isNotBlank() }
+            .joinToString(", ")
+        AlertDialog.Builder(this)
+            .setTitle("Lugar ya guardado")
+            .setMessage("$place ya está en tu diario. ¿Quieres guardarlo otra vez?")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Guardar otra vez") { _, _ -> saveVisit(visit) }
+            .show()
+    }
+
+    private fun saveVisit(visit: Visit) {
+        binding.btnSavePlace.isEnabled = false
+        visitRepository.save(visit) { error ->
+            binding.btnSavePlace.isEnabled = true
+            Toast.makeText(
+                this,
+                if (error == null) "Lugar guardado en tu diario"
+                else "No se pudo guardar: ${error.localizedMessage ?: "revisa tu conexión"}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun requestLocationAndLoadWeather() {
@@ -355,8 +546,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyDayNightTheme(isDay: Boolean) {
-        isDayTheme = isDay
-        fun c(day: String, night: String) = Color.parseColor(if (isDay) day else night)
+        val isDarkTheme = when (ThemePreferences.getMode(this)) {
+            ThemePreferences.DARK -> true
+            ThemePreferences.LIGHT -> false
+            else -> !isDay
+        }
+        isDayTheme = !isDarkTheme
+        fun c(day: String, night: String) = Color.parseColor(if (isDarkTheme) night else day)
 
         val text = c("#0F172A", "#F1F5F9")
         val soft = c("#64748B", "#94A3B8")
@@ -377,8 +573,8 @@ class MainActivity : AppCompatActivity() {
             btnSearch.iconTint = accent
             btnMyLocation.setTextColor(accent)
             btnOpenDiary.setTextColor(accent)
-            btnSignOut.setTextColor(accent)
-            btnSignOut.strokeColor = accent
+            btnAccountMenu.iconTint = accent
+            btnAccountMenu.strokeColor = accent
             btnSavePlace.backgroundTintList = accent
             btnSavePlace.setTextColor(c("#FFFFFF", "#0F172A"))
             tvStatusMessage.setBackgroundColor(c("#FEE2E2", "#450A0A"))
@@ -470,10 +666,10 @@ class MainActivity : AppCompatActivity() {
         val user = FirebaseAuth.getInstance().currentUser
         val name = user?.displayName?.trim()?.takeIf { it.isNotEmpty() }
         binding.tvGreeting.text = name?.let { "Hola, $it" } ?: "¡Hola!"
-        binding.tvAccountEmail.text = when {
-            user?.isAnonymous == true -> "Cuenta de invitado · sesión activa"
-            user?.email != null -> user.email
-            else -> "Cuenta conectada"
+        binding.tvAccountEmail.text = if (user?.isAnonymous == true) {
+            "Sesión de invitado"
+        } else {
+            "Cuenta conectada"
         }
     }
 
@@ -515,5 +711,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
         dialog.show()
+        ClimaDialogStyler.apply(dialog, this)
     }
 }

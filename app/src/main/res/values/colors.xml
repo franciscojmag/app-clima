@@ -6,4 +6,20 @@
     <color name="clima_blue_dark">#1D4ED8</color>
     <color name="clima_blue_container">#DBEAFE</color>
     <color name="clima_on_blue_container">#1E3A8A</color>
+    <color name="screen_background">#F3F7FC</color>
+    <color name="surface_color">#FFFFFF</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="note_background">#F3F7FC</color>
+    <color name="card_outline">#E2E8F0</color>
+    <color name="status_to_visit_background">#DBEAFE</color>
+    <color name="status_to_visit_text">#1D4ED8</color>
+    <color name="status_visited_background">#DCFCE7</color>
+    <color name="status_visited_text">#166534</color>
+    <color name="clima_accent">#2563EB</color>
+    <color name="clima_button_primary">#2563EB</color>
+    <color name="message_error_background">#FEF2F2</color>
+    <color name="message_error_text">#B91C1C</color>
+    <color name="message_success_background">#EFF6FF</color>
+    <color name="message_success_text">#1D4ED8</color>
 </resources>

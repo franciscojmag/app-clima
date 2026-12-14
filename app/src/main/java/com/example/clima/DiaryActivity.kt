@@ -15,6 +15,8 @@ import com.example.clima.adapter.VisitAdapter
 import com.example.clima.data.VisitRepository
 import com.example.clima.databinding.ActivityDiaryBinding
 import com.example.clima.model.Visit
+import com.example.clima.util.ThemePreferences
+import com.example.clima.util.ClimaDialogStyler
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.ListenerRegistration
 
@@ -30,6 +32,7 @@ class DiaryActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemePreferences.apply(this)
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         binding = ActivityDiaryBinding.inflate(layoutInflater)
@@ -119,14 +122,16 @@ class DiaryActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 2
         }
-        AlertDialog.Builder(this).setTitle("Nota del lugar").setView(input)
+        val dialog = AlertDialog.Builder(this).setTitle("Nota del lugar").setView(input)
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Guardar") { _, _ ->
                 val userId = uid ?: return@setPositiveButton
                 repository.update(userId, visit.id, visit.status, input.text?.toString()?.trim().orEmpty()) { error ->
                     Toast.makeText(this, if (error == null) "Nota guardada" else "No se pudo guardar la nota", Toast.LENGTH_SHORT).show()
                 }
-            }.show()
+            }.create()
+        dialog.show()
+        ClimaDialogStyler.apply(dialog, this)
     }
 
     override fun onDestroy() { listener?.remove(); super.onDestroy() }

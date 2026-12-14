@@ -1,15 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
     <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#F3F7FC"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@color/screen_background"
         android:fillViewport="true"
-        android:fitsSystemWindows="true">
+        android:fitsSystemWindows="true"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -70,7 +74,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="28dp"
                 android:text="Iniciar sesión"
-                android:textColor="#0F172A"
+                android:textColor="@color/text_primary"
                 android:textSize="25sp"
                 android:textStyle="bold" />
 
@@ -81,7 +85,7 @@
                 android:layout_marginTop="4dp"
                 android:layout_marginBottom="18dp"
                 android:text="Accede a tu cuenta para continuar"
-                android:textColor="#64748B"
+                android:textColor="@color/text_secondary"
                 android:textSize="14sp" />
 
             <com.google.android.material.textfield.TextInputLayout
@@ -96,7 +100,10 @@
                 app:boxCornerRadiusBottomStart="16dp"
                 app:boxCornerRadiusTopEnd="16dp"
                 app:boxCornerRadiusTopStart="16dp"
-                app:startIconDrawable="@android:drawable/ic_menu_myplaces">
+            app:boxStrokeColor="@color/input_box_stroke"
+            app:hintTextColor="@color/clima_accent"
+            app:startIconDrawable="@android:drawable/ic_menu_myplaces"
+            app:startIconTint="@color/clima_accent">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etName"
@@ -104,7 +111,8 @@
                     android:layout_height="wrap_content"
                     android:autofillHints="name"
                     android:inputType="textCapWords|textPersonName"
-                    android:maxLines="1" />
+                    android:maxLines="1"
+                    android:textCursorDrawable="@drawable/cursor_clima" />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -117,7 +125,10 @@
                 app:boxCornerRadiusBottomStart="16dp"
                 app:boxCornerRadiusTopEnd="16dp"
                 app:boxCornerRadiusTopStart="16dp"
-                app:startIconDrawable="@android:drawable/ic_dialog_email">
+            app:boxStrokeColor="@color/input_box_stroke"
+            app:hintTextColor="@color/clima_accent"
+            app:startIconDrawable="@android:drawable/ic_dialog_email"
+            app:startIconTint="@color/clima_accent">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etEmail"
@@ -125,7 +136,8 @@
                     android:layout_height="wrap_content"
                     android:autofillHints="emailAddress"
                     android:inputType="textEmailAddress"
-                    android:maxLines="1" />
+                    android:maxLines="1"
+                    android:textCursorDrawable="@drawable/cursor_clima" />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -137,8 +149,12 @@
                 app:boxCornerRadiusBottomStart="16dp"
                 app:boxCornerRadiusTopEnd="16dp"
                 app:boxCornerRadiusTopStart="16dp"
+                app:boxStrokeColor="@color/input_box_stroke"
+                app:endIconTint="@color/clima_accent"
                 app:endIconMode="password_toggle"
-                app:startIconDrawable="@android:drawable/ic_lock_lock">
+                app:hintTextColor="@color/clima_accent"
+                app:startIconDrawable="@android:drawable/ic_lock_lock"
+                app:startIconTint="@color/clima_accent">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etPassword"
@@ -147,17 +163,29 @@
                     android:autofillHints="password"
                     android:imeOptions="actionDone"
                     android:inputType="textPassword"
-                    android:maxLines="1" />
+                    android:maxLines="1"
+                    android:textCursorDrawable="@drawable/cursor_clima" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnForgotPassword"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_gravity="end"
+                android:layout_marginTop="2dp"
+                android:text="¿Olvidaste tu contraseña?"
+                android:textColor="@color/clima_accent"
+                android:textSize="13sp" />
+
             <TextView
-                android:id="@+id/tvAuthError"
+                android:id="@+id/tvAuthMessage"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="#FEF2F2"
+                android:background="@color/message_error_background"
                 android:padding="12dp"
-                android:textColor="#B91C1C"
+                android:textColor="@color/message_error_text"
                 android:textSize="13sp"
                 android:visibility="gone" />
 
@@ -167,8 +195,10 @@
                 android:layout_height="56dp"
                 android:layout_marginTop="18dp"
                 android:text="Entrar"
+                android:textColor="@color/white"
                 android:textSize="16sp"
                 android:textStyle="bold"
+                app:backgroundTint="@color/clima_button_primary"
                 app:cornerRadius="16dp" />
 
             <com.google.android.material.button.MaterialButton
@@ -177,7 +207,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="Crear una cuenta nueva" />
+                android:text="Crear una cuenta nueva"
+                android:textColor="@color/clima_accent" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnAnonymous"
@@ -186,8 +217,10 @@
                 android:layout_height="52dp"
                 android:layout_marginTop="4dp"
                 android:text="Continuar como invitado"
+                android:textColor="@color/clima_accent"
                 android:textSize="14sp"
-                app:cornerRadius="16dp" />
+                app:cornerRadius="16dp"
+                app:strokeColor="@color/clima_accent" />
 
             <TextView
                 android:id="@+id/tvAuthFooter"
@@ -196,26 +229,30 @@
                 android:layout_marginTop="20dp"
                 android:gravity="center"
                 android:text="Tus lugares guardados se mantienen asociados a tu cuenta."
-                android:textColor="#64748B"
+                android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>
     </ScrollView>
 
     <LinearLayout
         android:id="@+id/authLoadingOverlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
         android:background="#800F172A"
         android:clickable="true"
         android:focusable="true"
         android:gravity="center"
         android:orientation="vertical"
-        android:visibility="gone">
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            app:cardBackgroundColor="#FFFFFF"
+            app:cardBackgroundColor="@color/surface_color"
             app:cardCornerRadius="22dp"
             app:cardElevation="8dp"
             app:strokeWidth="0dp">
@@ -236,7 +273,7 @@
                     android:layout_width="32dp"
                     android:layout_height="32dp"
                     android:indeterminate="true"
-                    android:indeterminateTint="@color/clima_blue" />
+                    android:indeterminateTint="@color/clima_accent" />
 
                 <TextView
                     android:id="@+id/tvAuthLoading"
@@ -244,10 +281,10 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="16dp"
                     android:text="Validando tus datos…"
-                    android:textColor="#0F172A"
+                    android:textColor="@color/text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
-</FrameLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

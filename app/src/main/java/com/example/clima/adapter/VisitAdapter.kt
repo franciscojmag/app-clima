@@ -1,9 +1,11 @@
 package com.example.clima.adapter
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import android.content.res.ColorStateList
-import android.graphics.Color
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.example.clima.databinding.ItemVisitBinding
 import com.example.clima.model.Visit
@@ -34,16 +36,51 @@ class VisitAdapter(
                 tvVisitPlace.text = listOf(visit.placeName, visit.country).filter { it.isNotBlank() }.joinToString(", ")
                 tvVisitStatus.text = visit.status
                 val visited = visit.status == Visit.STATUS_VISITED
-                tvVisitStatus.setTextColor(Color.parseColor(if (visited) "#166534" else "#1D4ED8"))
-                tvVisitStatus.backgroundTintList = ColorStateList.valueOf(
-                    Color.parseColor(if (visited) "#DCFCE7" else "#DBEAFE")
+                val textColor = ContextCompat.getColor(
+                    binding.root.context,
+                    if (visited) com.example.clima.R.color.status_visited_text else com.example.clima.R.color.status_to_visit_text
                 )
+                val backgroundColor = ContextCompat.getColor(
+                    binding.root.context,
+                    if (visited) com.example.clima.R.color.status_visited_background else com.example.clima.R.color.status_to_visit_background
+                )
+                tvVisitStatus.setTextColor(textColor)
+                tvVisitStatus.backgroundTintList = ColorStateList.valueOf(
+                    backgroundColor
+                )
+                val actionColor = ContextCompat.getColor(binding.root.context, com.example.clima.R.color.clima_accent)
+                btnVisitStatus.setTextColor(actionColor)
+                btnVisitNote.setTextColor(actionColor)
                 tvVisitNote.text = visit.note.ifBlank { "Sin nota" }
                 tvVisitDate.text = formatVisitDate(visit)
-                btnVisitStatus.setOnClickListener { onStatus(visit) }
-                btnVisitNote.setOnClickListener { onNote(visit) }
+                btnVisitStatus.setOnClickListener { view ->
+                    animatePress(view) { onStatus(visit) }
+                }
+                btnVisitNote.setOnClickListener { view ->
+                    animatePress(view) { onNote(visit) }
+                }
             }
         }
+    }
+
+    private fun animatePress(view: View, onPressed: () -> Unit) {
+        view.animate().cancel()
+        view.animate()
+            .scaleX(0.94f)
+            .scaleY(0.94f)
+            .alpha(0.72f)
+            .setDuration(70L)
+            .withEndAction {
+                onPressed()
+                view.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .alpha(1f)
+                    .setDuration(150L)
+                    .setInterpolator(OvershootInterpolator(2.5f))
+                    .start()
+            }
+            .start()
     }
 
     private fun formatVisitDate(visit: Visit): String {
